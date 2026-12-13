@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Word Vector Algebra — Static Word Embedding Arithmetic</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <div class="header-main">
+        <h1>Word Vector Algebra</h1>
+        <p class="subtitle">
+          Compose linear combinations of whole-word GloVe embeddings directly in your browser session and retrieve the nearest concepts in 100-dimensional space.
+        </p>
+      </div>
+      <div class="model-meta" id="model-meta" aria-live="polite">
+        <span class="meta-label">Embedding</span>
+        <span class="meta-value" id="model-meta-text">Initializing…</span>
+        <label class="file-loader-label" for="local-glove-file" title="Optional: load your own GloVe .txt or .gz file locally in browser memory">
+          Load local .txt / .gz
+          <input id="local-glove-file" type="file" accept=".txt,.gz" hidden />
+        </label>
+      </div>
+    </header>
+
+    <div class="loading-bar-wrap" id="loading-bar-wrap" aria-live="polite">
+      <div class="loading-bar-head">
+        <span id="loading-status-text">Downloading word embeddings into browser session…</span>
+        <span id="loading-pct-text">0%</span>
+      </div>
+      <div class="loading-track">
+        <div class="loading-fill" id="loading-fill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <main>
+      <section class="composer-card" aria-label="Word arithmetic composer">
+        <div class="presets-row">
+          <span class="row-label">Examples</span>
+          <div class="preset-list" id="preset-list">
+            <button type="button" class="preset-btn" data-expr="king - man + woman">king − man + woman</button>
+            <button type="button" class="preset-btn" data-expr="paris - france + italy">paris − france + italy</button>
+            <button type="button" class="preset-btn" data-expr="walking - walk + swim">walking − walk + swim</button>
+            <button type="button" class="preset-btn" data-expr="tokyo - japan + germany">tokyo − japan + germany</button>
+            <button type="button" class="preset-btn" data-expr="doctor - hospital + school">doctor − hospital + school</button>
+            <button type="button" class="preset-btn" data-expr="sushi - japan + mexico">sushi − japan + mexico</button>
+          </div>
+        </div>
+
+        <form class="quick-expr-form" id="quick-expr-form" autocomplete="off">
+          <label for="quick-expr-input" class="sr-only">Expression</label>
+          <input
+            id="quick-expr-input"
+            type="text"
+            class="quick-expr-input"
+            placeholder="Type an expression, e.g. king - man + woman"
+            spellcheck="false"
+          />
+          <button type="submit" class="btn-primary" id="calculate-btn" disabled>Calculate</button>
+        </form>
+
+        <div class="terms-workspace">
+          <div class="terms-list" id="terms-list" aria-label="Active terms"></div>
+
+          <div class="add-term-wrap">
+            <div class="add-term-box">
+              <button
+                type="button"
+                class="sign-toggle is-add"
+                id="new-term-sign"
+                aria-label="Toggle sign for new word"
+                title="Click to switch between + and −"
+              >+</button>
+              <label for="new-word-input" class="sr-only">Add word to expression</label>
+              <input
+                id="new-word-input"
+                type="text"
+                class="new-word-input"
+                placeholder="Add word…"
+                autocomplete="off"
+                spellcheck="false"
+                aria-expanded="false"
+                aria-controls="suggest-list"
+              />
+              <button type="button" class="btn-secondary" id="add-word-btn">Add</button>
+            </div>
+            <ul class="suggest-list" id="suggest-list" role="listbox" hidden></ul>
+          </div>
+        </div>
+
+        <div class="controls-bar">
+          <div class="control-group">
+            <label for="k-slider" class="control-label">
+              Neighbors (<code>k</code>): <strong id="k-value">8</strong>
+              <span class="k-mode-tag" id="k-mode-tag">k-NN</span>
+            </label>
+            <input id="k-slider" type="range" min="1" max="20" value="8" />
+          </div>
+
+          <label class="checkbox-control" for="exclude-inputs">
+            <input id="exclude-inputs" type="checkbox" checked />
+            <span>Exclude input words from results</span>
+          </label>
+
+          <button type="button" class="btn-ghost" id="clear-btn">Clear</button>
+        </div>
+      </section>
+
+      <div class="status-banner" id="status-banner" role="alert" hidden></div>
+
+      <section class="results-grid" id="results-section" aria-label="Retrieval results">
+        <div class="results-primary">
+          <article class="top-result-card" id="top-result-card">
+            <div class="top-result-header">
+              <span class="formula-echo" id="formula-echo">—</span>
+              <span class="norm-echo" id="norm-echo"></span>
+            </div>
+            <div class="top-result-body">
+              <div class="top-word-wrap">
+                <span class="top-kicker">Nearest retrieved word (rank 1)</span>
+                <div class="top-word" id="top-word">—</div>
+              </div>
+              <dl class="top-metrics">
+                <div>
+                  <dt>Cosine sim</dt>
+                  <dd id="top-cosine">—</dd>
+                </div>
+                <div>
+                  <dt>L2 distance</dt>
+                  <dd id="top-l2">—</dd>
+                </div>
+              </dl>
+            </div>
+            <p class="nn-comparison-note" id="nn-comparison-note" hidden></p>
+          </article>
+
+          <div class="table-card">
+            <div class="card-head">
+              <h2 id="neighbors-heading">Top 8 nearest neighbors</h2>
+              <span class="card-sub">Click + or − on any row to append it to your expression</span>
+            </div>
+            <div class="table-scroll">
+              <table class="knn-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Word</th>
+                    <th>Cosine</th>
+                    <th>L2 Dist</th>
+                    <th aria-label="Similarity scale">Proximity</th>
+                    <th class="actions-col">Use</th>
+                  </tr>
+                </thead>
+                <tbody id="neighbors-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <aside class="projection-card" aria-label="2D PCA projection">
+          <div class="card-head">
+            <h2>Where does the resultant vector land among its k nearest neighbors?</h2>
+            <span class="card-sub" id="pca-variance">2D PCA of active 100d vectors</span>
+          </div>
+          <div class="pca-stage">
+            <svg id="pca-svg" viewBox="0 0 460 380" role="img" aria-label="2D PCA scatter plot of word vectors"></svg>
+          </div>
+          <div class="pca-legend">
+            <span><i class="swatch swatch-add"></i> Added (+)</span>
+            <span><i class="swatch swatch-sub"></i> Subtracted (−)</span>
+            <span><i class="swatch swatch-result"></i> Resultant</span>
+            <span><i class="swatch swatch-neighbor"></i> k-NN neighbor</span>
+          </div>
+        </aside>
+      </section>
+
+      <section class="notes-section" aria-label="Architecture and retrieval notes">
+        <div class="note-block">
+          <h3>Why GloVe 100d whole-word embeddings instead of LLM tokens?</h3>
+          <p>
+            Modern LLMs split text into subword BPE tokens (like <code>walk</code> + <code>ing</code>) whose representations shift with surrounding context. Static whole-word embeddings—specifically <strong>GloVe (Wikipedia + Gigaword 6B, 100d)</strong>—map each normal English word to a single fixed vector trained on global co-occurrence ratios, encoding linear offsets like gender, tense, and capitals. The browser downloads the top <code>50,000</code> words (<code>int8</code>-quantized, ~5.2 MB) into your session and caches them in <code>IndexedDB</code>.
+          </p>
+        </div>
+        <div class="note-block">
+          <h3>Is 1-NN or k-NN better for word arithmetic?</h3>
+          <p>
+            <strong>k-NN with input exclusion</strong> is markedly better than naive 1-NN. In raw 1-NN without excluding operands, <code>king − man + woman</code> frequently stays closest to <code>king</code> because the displacement is smaller than the anchor vector. Even after excluding inputs, vector arithmetic in 100d space is approximate—so returning the top <code>k</code> neighbors (with cosine similarity) surfaces both the best target and its semantic neighborhood. Set <code>k = 1</code> or uncheck input exclusion above to observe the difference directly.
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./engine.js" defer></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>
