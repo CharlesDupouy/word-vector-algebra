@@ -1,5 +1,7 @@
 # Word Vector Algebra
 
+**Live App:** https://charlesdupouy.github.io/word-vector-algebra/
+
 An interactive web application for experimenting with static whole-word embedding arithmetic (e.g., `king - man + woman ≈ queen`) and inspecting nearest-neighbor retrieval.
 
 Includes two ways to run:
